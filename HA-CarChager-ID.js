@@ -1,3 +1,5 @@
+const EASEE_CONNECTED_STATES = new Set(["awaiting_start", "charging", "ready_to_charge", "completed"]);
+
 class HACarChagerID extends HTMLElement {
   constructor() {
     super();
@@ -13,6 +15,7 @@ class HACarChagerID extends HTMLElement {
         .eyebrow { color: #a7c0c6; font-size: .73rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
         h2 { margin: 6px 0; font-size: clamp(1.5rem, 4vw, 2.3rem); }
         .connection { color: #c4d7d9; font-size: .88rem; }
+        .charger-state { color: #a7c0c6; font-size: .8rem; margin-top: 4px; }
         .status { padding: 8px 12px; border: 1px solid #536b6b; border-radius: 20px; font-size: .8rem; font-weight: 700; text-align: center; }
         .active .status { color: #a2f3cb; border-color: #457d6d; background: #183c34; }
         svg { display: block; width: 100%; }
@@ -32,7 +35,7 @@ class HACarChagerID extends HTMLElement {
       <ha-card>
         <div class="visual">
           <div class="top">
-            <div class="heading"><img class="logo" alt="" hidden><div><div class="eyebrow">Elbil &amp; opladning</div><h2></h2><div class="connection"></div></div></div>
+            <div class="heading"><img class="logo" alt="" hidden><div><div class="eyebrow">Elbil &amp; opladning</div><h2></h2><div class="connection"></div><div class="charger-state" hidden></div></div></div>
             <div class="status"></div>
           </div>
           <svg viewBox="0 0 1000 460" role="img" aria-label="Bil, ladestander og batteripakke">
@@ -106,6 +109,7 @@ class HACarChagerID extends HTMLElement {
       outline_style: "Omrids ved forbindelse",
       battery_entity: "Bilens batteri",
       connection_entity: "Denne bil er forbundet til laderen",
+      charger_mode: "Type ladestander",
       charger_entity: "Fælles laders status",
       charging_state: "Tilstand der betyder opladning (valgfri)",
       range_entity: "Bilens rækkevidde (valgfri)",
@@ -116,9 +120,10 @@ class HACarChagerID extends HTMLElement {
       port_y: "Ladestik lodret",
     };
     const helpers = {
-      connection_entity: "Vælg en entitet for netop denne bil. On/true betyder forbundet; off/false betyder ikke forbundet.",
-      charger_entity: "Samme entitet kan bruges på flere bilkort. Animation kræver også, at denne bil er forbundet.",
-      charging_state: "Lad feltet stå tomt for charging, on eller true. Angiv ellers laderens præcise aktive tilstand.",
+      connection_entity: "Vælg en entitet for netop denne bil. En fælles lader kan ikke identificere bilen. On/true betyder forbundet; off/false betyder ikke forbundet.",
+      charger_mode: "Vælg Easee for at bruge status fra Easee-integrationen. Standard bevarer almindelig statusfortolkning.",
+      charger_entity: "Vælg laderens status-entitet. Den kan bruges på flere bilkort, men forbindelsen skal også bekræftes for hver bil.",
+      charging_state: "Kun for standard: Lad feltet stå tomt for charging, on eller true, eller angiv den præcise aktive tilstand. Easee bruger altid charging.",
       image: "Angiv en billedadresse, som Home Assistant kan åbne, for eksempel /local/vw/bil-side.svg.",
       logo: "Angiv adressen på dit eget logo, for eksempel /local/vw/logo.svg.",
       outline_style: "Omridset vises kun, når denne bil er forbundet.",
@@ -134,6 +139,7 @@ class HACarChagerID extends HTMLElement {
         { name: "outline_style", default: "green", selector: { select: { options: [{ value: "green", label: "Grøn" }, { value: "white", label: "Hvid" }, { value: "none", label: "Intet" }] } } },
         { name: "battery_entity", selector: { entity: {} } },
         { name: "connection_entity", required: true, selector: { entity: {} } },
+        { name: "charger_mode", default: "standard", selector: { select: { options: [{ value: "standard", label: "Standard" }, { value: "easee", label: "Easee" }] } } },
         { name: "charger_entity", required: true, selector: { entity: {} } },
         { name: "charging_state", selector: { text: {} } },
         { name: "range_entity", selector: { entity: {} } },
@@ -160,6 +166,9 @@ class HACarChagerID extends HTMLElement {
     }
     if (config.outline_style !== undefined && !["green", "white", "none"].includes(config.outline_style)) {
       throw new Error("Omrids skal være green, white eller none.");
+    }
+    if (config.charger_mode !== undefined && !["standard", "easee"].includes(config.charger_mode)) {
+      throw new Error("Ladestandertype skal være standard eller easee.");
     }
     this._config = { ...config };
     this._render();
@@ -194,10 +203,17 @@ class HACarChagerID extends HTMLElement {
     const root = this.shadowRoot;
     const visual = root.querySelector(".visual");
     const connectionState = this._state(config.connection_entity);
-    const connected = ["on", "true"].includes(connectionState) ? true : ["off", "false"].includes(connectionState) ? false : null;
+    const carConnected = ["on", "true"].includes(connectionState) ? true : ["off", "false"].includes(connectionState) ? false : null;
     const chargingState = this._state(config.charger_entity);
+    const easee = config.charger_mode === "easee";
+    const chargerConnected = chargingState === "disconnected" ? false : EASEE_CONNECTED_STATES.has(chargingState) ? true : null;
+    const connected = !easee ? carConnected
+      : carConnected === false || chargerConnected === false ? false
+      : carConnected === true && chargerConnected === true ? true
+      : null;
     const desired = typeof config.charging_state === "string" ? config.charging_state.trim().toLowerCase() : "";
-    const charging = chargingState !== null && (desired ? chargingState === desired : ["charging", "on", "true"].includes(chargingState));
+    const charging = easee ? chargingState === "charging"
+      : chargingState !== null && (desired ? chargingState === desired : ["charging", "on", "true"].includes(chargingState));
     const active = connected === true && charging;
     visual.classList.toggle("active", active);
     visual.classList.toggle("not-connected", connected !== true);
@@ -227,7 +243,11 @@ class HACarChagerID extends HTMLElement {
     visual.classList.toggle("no-image", !imageUrl || this._imageFailed);
     root.querySelector("h2").textContent = config.name || "Min elbil";
     root.querySelector(".connection").textContent = connected === true ? "Forbundet til lader" : connected === false ? "Ikke forbundet til lader" : "Forbindelse ukendt";
-    root.querySelector(".status").textContent = connected === false ? "Ikke tilsluttet" : connected === null ? "Forbindelse ukendt" : chargingState === null ? "Ladestatus ukendt" : active ? "Oplader" : "Oplader ikke";
+    const chargerStatus = root.querySelector(".charger-state");
+    chargerStatus.hidden = !easee;
+    const chargerConnection = chargerConnected === true ? "Bil tilsluttet" : chargerConnected === false ? "Ingen bil tilsluttet" : "Tilslutning ukendt";
+    chargerStatus.textContent = easee ? `Lader: ${chargerConnection} · ${this._format(config.charger_entity)}` : "";
+    root.querySelector(".status").textContent = connected === false ? "Ikke tilsluttet" : connected === null ? "Forbindelse ukendt" : chargingState === null ? "Ladestatus ukendt" : easee ? this._format(config.charger_entity) : active ? "Oplader" : "Oplader ikke";
     const imageMessage = root.querySelector(".missing-image");
     imageMessage.style.display = imageUrl && !this._imageFailed ? "none" : "";
     imageMessage.textContent = this._imageFailed ? "Bilbilledet kunne ikke indlæses" : "Vælg et bilbillede i kortets indstillinger";
