@@ -1,4 +1,6 @@
 const EASEE_CONNECTED_STATES = new Set(["awaiting_start", "charging", "ready_to_charge", "completed"]);
+const MEDIA_REFRESH_MS = 23 * 60 * 60 * 1000;
+const MEDIA_RETRY_MS = 60 * 1000;
 
 class HACarChagerID extends HTMLElement {
   constructor() {
@@ -10,10 +12,16 @@ class HACarChagerID extends HTMLElement {
         ha-card { overflow: hidden; color: #eef6fa; background: radial-gradient(ellipse at 42% 42%, #1c3e45 0%, #14252d 42%, #101a25 100%); }
         * { box-sizing: border-box; }
         .top { display: flex; justify-content: space-between; gap: 16px; padding: 24px 28px 0; align-items: flex-start; }
-        .heading { display: flex; gap: 12px; align-items: center; min-width: 0; }
+        .heading { min-width: 0; }
+        .heading.has-logo { display: grid; grid-template-columns: 52px minmax(0, 1fr); column-gap: 12px; align-items: center; }
+        .heading.has-logo .logo { grid-column: 1; grid-row: 2; }
+        .heading.has-logo .eyebrow { grid-column: 2; grid-row: 1; }
+        .heading.has-logo h2 { grid-column: 2; grid-row: 2; }
+        .heading.has-logo .connection { grid-column: 2; grid-row: 3; }
+        .heading.has-logo .charger-state { grid-column: 2; grid-row: 4; }
         .logo { width: 52px; height: 52px; object-fit: contain; flex: none; }
         .eyebrow { color: #a7c0c6; font-size: .73rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
-        h2 { margin: 6px 0; font-size: clamp(1.5rem, 4vw, 2.3rem); }
+        h2 { margin: 6px 0; font-size: clamp(1.5rem, 4vw, 2.3rem); overflow-wrap: anywhere; }
         .connection { color: #c4d7d9; font-size: .88rem; }
         .charger-state { color: #a7c0c6; font-size: .8rem; margin-top: 4px; }
         .status { padding: 8px 12px; border: 1px solid #536b6b; border-radius: 20px; font-size: .8rem; font-weight: 700; text-align: center; }
@@ -35,7 +43,7 @@ class HACarChagerID extends HTMLElement {
       <ha-card>
         <div class="visual">
           <div class="top">
-            <div class="heading"><img class="logo" alt="" hidden><div><div class="eyebrow">Elbil &amp; opladning</div><h2></h2><div class="connection"></div><div class="charger-state" hidden></div></div></div>
+            <div class="heading"><div class="eyebrow">Elbil &amp; opladning</div><img class="logo" alt="" hidden><h2></h2><div class="connection"></div><div class="charger-state" hidden></div></div>
             <div class="status"></div>
           </div>
           <svg viewBox="0 0 1000 460" role="img" aria-label="Bil, ladestander og batteripakke">
@@ -87,6 +95,10 @@ class HACarChagerID extends HTMLElement {
       </ha-card>`;
     this._imageFailed = false;
     this._logoFailed = false;
+    this._media = {
+      image: { generation: 0 },
+      logo: { generation: 0 },
+    };
     this.shadowRoot.querySelector(".car-image").addEventListener("error", () => {
       this._imageFailed = true;
       this._render();
@@ -104,7 +116,11 @@ class HACarChagerID extends HTMLElement {
   static getConfigForm() {
     const labels = {
       name: "Bilens navn",
+      image_media: "Vælg bilbillede fra medier",
+      use_image_media: "Brug det valgte mediebillede",
       image: "Bilbillede (URL)",
+      logo_media: "Vælg logo fra medier",
+      use_logo_media: "Brug det valgte medielogo",
       logo: "Logo (URL, valgfri)",
       outline_style: "Omrids ved forbindelse",
       battery_entity: "Bilens batteri",
@@ -124,8 +140,12 @@ class HACarChagerID extends HTMLElement {
       charger_mode: "Vælg Easee for at bruge status fra Easee-integrationen. Standard bevarer almindelig statusfortolkning.",
       charger_entity: "Vælg laderens status-entitet. Den kan bruges på flere bilkort, men forbindelsen skal også bekræftes for hver bil.",
       charging_state: "Kun for standard: Lad feltet stå tomt for charging, on eller true, eller angiv den præcise aktive tilstand. Easee bruger altid charging.",
-      image: "Angiv en billedadresse, som Home Assistant kan åbne, for eksempel /local/vw/bil-side.svg.",
-      logo: "Angiv adressen på dit eget logo, for eksempel /local/vw/logo.svg.",
+      image_media: "Vælg et billede fra Home Assistants medier. Et valgt mediebillede bruges i stedet for billedadressen.",
+      use_image_media: "Slå fra for at bruge billedadressen i stedet.",
+      image: "Bruges, når der ikke er valgt et mediebillede, for eksempel /local/vw/bil-side.svg.",
+      logo_media: "Vælg et logo fra Home Assistants medier. Et valgt medielogo bruges i stedet for logoadressen.",
+      use_logo_media: "Slå fra for at bruge logoadressen i stedet.",
+      logo: "Bruges, når der ikke er valgt et medielogo, for eksempel /local/vw/logo.svg.",
       outline_style: "Omridset vises kun, når denne bil er forbundet.",
       charger_side: "Vælg, om ladestanderen skal stå til venstre eller højre for bilen.",
       port_x: "Flyt ladestikket vandret på bilbilledet. Kablet følger med.",
@@ -134,7 +154,11 @@ class HACarChagerID extends HTMLElement {
     return {
       schema: [
         { name: "name", selector: { text: {} } },
+        { name: "image_media", selector: { media: { accept: ["image/*"] } } },
+        { name: "use_image_media", default: true, selector: { boolean: {} } },
         { name: "image", selector: { text: {} } },
+        { name: "logo_media", selector: { media: { accept: ["image/*"] } } },
+        { name: "use_logo_media", default: true, selector: { boolean: {} } },
         { name: "logo", selector: { text: {} } },
         { name: "outline_style", default: "green", selector: { select: { options: [{ value: "green", label: "Grøn" }, { value: "white", label: "Hvid" }, { value: "none", label: "Intet" }] } } },
         { name: "battery_entity", selector: { entity: {} } },
@@ -156,6 +180,12 @@ class HACarChagerID extends HTMLElement {
 
   setConfig(config) {
     if (!config || typeof config !== "object") throw new Error("Kortets konfiguration mangler.");
+    for (const key of ["image_media", "logo_media"]) {
+      const media = config[key];
+      if (media != null && (typeof media !== "object" || typeof media.media_content_id !== "string" || !media.media_content_id.startsWith("media-source://"))) {
+        throw new Error(`${key} skal være et billede valgt fra Home Assistants medier.`);
+      }
+    }
     for (const [key, min, max] of [["port_x", 130, 930], ["port_y", 50, 300]]) {
       if (config[key] !== undefined && (!Number.isFinite(config[key]) || config[key] < min || config[key] > max)) {
         throw new Error(`${key} skal være mellem ${min} og ${max}.`);
@@ -179,8 +209,69 @@ class HACarChagerID extends HTMLElement {
     this._render();
   }
 
+  connectedCallback() {
+    this._render();
+  }
+
+  disconnectedCallback() {
+    for (const field of ["image", "logo"]) this._clearMedia(field);
+  }
+
   getCardSize() { return 7; }
   getGridOptions() { return { columns: 12, rows: "auto", min_columns: 6 }; }
+
+  _clearMedia(field) {
+    const media = this._media[field];
+    clearTimeout(media.timer);
+    media.generation++;
+    media.id = undefined;
+    media.url = "";
+    media.loading = false;
+    media.error = false;
+  }
+
+  _mediaUrl(field) {
+    const media = this._media[field];
+    const id = this._config[`use_${field}_media`] === false ? undefined : this._config[`${field}_media`]?.media_content_id;
+    if (!id) {
+      if (media.id) this._clearMedia(field);
+      return typeof this._config[field] === "string" ? this._config[field].trim() : "";
+    }
+    if (media.id !== id) {
+      this._clearMedia(field);
+      media.id = id;
+      this._loadMedia(field);
+    }
+    return media.url;
+  }
+
+  _loadMedia(field) {
+    const media = this._media[field];
+    const id = media.id;
+    const generation = ++media.generation;
+    media.loading = true;
+    media.error = false;
+    Promise.resolve()
+      .then(() => this._hass.callWS({ type: "media_source/resolve_media", media_content_id: id }))
+      .then(result => {
+        if (typeof result?.url !== "string" || !result.url) throw new Error("Home Assistant returnerede ingen medieadresse.");
+        return typeof this._hass.hassUrl === "function" ? this._hass.hassUrl(result.url) : result.url;
+      })
+      .then(url => {
+        if (media.generation !== generation) return;
+        media.url = url;
+        media.loading = false;
+        media.timer = setTimeout(() => this._loadMedia(field), MEDIA_REFRESH_MS);
+        this._render();
+      }, error => {
+        if (media.generation !== generation) return;
+        console.error(`HA CarChager ID: Kunne ikke hente ${field} fra medier.`, error);
+        media.loading = false;
+        media.error = true;
+        media.timer = setTimeout(() => this._loadMedia(field), MEDIA_RETRY_MS);
+        this._render();
+      });
+  }
 
   _state(entity) {
     const value = entity && this._hass?.states?.[entity]?.state;
@@ -220,7 +311,7 @@ class HACarChagerID extends HTMLElement {
     visual.classList.toggle("no-outline", config.outline_style === "none");
     root.querySelector(".outline-color").setAttribute("flood-color", config.outline_style === "white" ? "#ffffff" : "#66eea2");
     const image = root.querySelector(".car-image");
-    const imageUrl = typeof config.image === "string" ? config.image.trim() : "";
+    const imageUrl = this._mediaUrl("image");
     if (image.getAttribute("href") !== (imageUrl || null)) {
       this._imageFailed = false;
       const outline = root.querySelector(".car-outline");
@@ -233,13 +324,14 @@ class HACarChagerID extends HTMLElement {
       }
     }
     const logo = root.querySelector(".logo");
-    const logoUrl = typeof config.logo === "string" ? config.logo.trim() : "";
+    const logoUrl = this._mediaUrl("logo");
     if (logo.getAttribute("src") !== (logoUrl || null)) {
       this._logoFailed = false;
       if (logoUrl) logo.setAttribute("src", logoUrl);
       else logo.removeAttribute("src");
     }
     logo.hidden = !logoUrl || this._logoFailed;
+    root.querySelector(".heading").classList.toggle("has-logo", !logo.hidden);
     visual.classList.toggle("no-image", !imageUrl || this._imageFailed);
     root.querySelector("h2").textContent = config.name || "Min elbil";
     root.querySelector(".connection").textContent = connected === true ? "Forbundet til lader" : connected === false ? "Ikke forbundet til lader" : "Forbindelse ukendt";
@@ -250,7 +342,7 @@ class HACarChagerID extends HTMLElement {
     root.querySelector(".status").textContent = connected === false ? "Ikke tilsluttet" : connected === null ? "Forbindelse ukendt" : chargingState === null ? "Ladestatus ukendt" : easee ? this._format(config.charger_entity) : active ? "Oplader" : "Oplader ikke";
     const imageMessage = root.querySelector(".missing-image");
     imageMessage.style.display = imageUrl && !this._imageFailed ? "none" : "";
-    imageMessage.textContent = this._imageFailed ? "Bilbilledet kunne ikke indlæses" : "Vælg et bilbillede i kortets indstillinger";
+    imageMessage.textContent = this._media.image.loading ? "Henter bilbillede fra medier" : this._imageFailed || this._media.image.error ? "Bilbilledet kunne ikke indlæses" : "Vælg et bilbillede i kortets indstillinger";
     const batteryState = this._state(config.battery_entity);
     const battery = batteryState === null ? NaN : Number(batteryState);
     const validBattery = Number.isFinite(battery) && battery >= 0 && battery <= 100;
@@ -270,6 +362,8 @@ class HACarChagerID extends HTMLElement {
     const warnings = [];
     if (missing.length) warnings.push(`Vælg ${missing.join(" og ")} i kortets indstillinger.`);
     if (this._logoFailed) warnings.push("Logoet kunne ikke indlæses. Kontrollér adressen i kortets indstillinger.");
+    if (this._media.image.error) warnings.push("Bilbilledet kunne ikke hentes fra medier. Prøver igen om et minut.");
+    if (this._media.logo.error) warnings.push("Logoet kunne ikke hentes fra medier. Prøver igen om et minut.");
     warning.hidden = warnings.length === 0;
     warning.textContent = warnings.join(" ");
     const x = config.port_x ?? 245;

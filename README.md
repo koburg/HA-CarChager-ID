@@ -21,8 +21,8 @@ Se [HACS' vejledning til brugerdefinerede repositories](https://hacs.xyz/docs/fa
 
 ## Indstillinger
 
-- Vælg bilens navn og adressen på et bilbillede, for eksempel en SVG-fil i Home Assistants `www`-mappe med en tilsvarende `/local/`-adresse.
-- Vælg eventuelt adressen på dit eget logo. Bilbilleder og logoer er ikke inkluderet.
+- Vælg bilens navn og et bilbillede fra Home Assistants medier, eller angiv en billedadresse, for eksempel en SVG-fil i Home Assistants `www`-mappe med en tilsvarende `/local/`-adresse.
+- Vælg eventuelt dit eget logo fra medier eller angiv en logoadresse. Bilbilleder og logoer er ikke inkluderet.
 - Vælg bilens batteri-entitet samt eventuelt rækkevidde, ladeeffekt og tid til mål.
 - Vælg en separat forbindelses-entitet for hver bil samt den fælles laders status-entitet. `on` eller `true` betyder forbundet; `off` eller `false` betyder ikke forbundet. Ukendte værdier vises som ukendt.
 - Vælg **Easee** som ladestandertype, hvis status-entiteten kommer fra Easee-integrationen. Ellers vælg **Standard**.
@@ -30,6 +30,8 @@ Se [HACS' vejledning til brugerdefinerede repositories](https://hacs.xyz/docs/fa
 - Vælg grønt, hvidt eller intet omrids, ladestanderens side og ladestikkets vandrette og lodrette placering. Kablet følger ladestikket.
 
 En fælles lader kan ikke i sig selv afgøre, hvilken bil der er tilsluttet. Hver bil skal have sin egen korrekte forbindelses-entitet; hvis flere af dem fejlagtigt er sande, kan flere kort vise opladning.
+
+Medievælgeren åbner Home Assistants mediebibliotek, herunder undermapper. Læg først dine billeder i **Medier → Mine medier**, som beskrevet i [Home Assistants vejledning](https://www.home-assistant.io/more-info/local-media/add-media/). Kortet bruger det valgte medie frem for en eventuel billedadresse; slå **Brug det valgte mediebillede** eller **Brug det valgte medielogo** fra for at vende tilbage til adressen. Hvis et medie ikke kan hentes, viser kortet en fejl og forsøger igen.
 
 I Easee-tilstand vises laderens status separat. `disconnected` betyder, at ingen bil vises som forbundet. `awaiting_start`, `ready_to_charge`, `completed` og `charging` kan kun vise bilen som forbundet, når bilens egen forbindelses-entitet også er sand. Andre, ukendte eller utilgængelige ladertilstande giver ukendt forbindelse, medmindre bilens egen entitet er falsk. Se [Easee-integrationens beskrivelse af status-entiteten](https://github.com/nordicopen/easee_hass/tree/v2026.11.0#easee-ev-charger-component-for-home-assistant).
 
