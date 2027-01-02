@@ -70,11 +70,12 @@ class HACarChagerID extends HTMLElement {
             <image class="car-outline" x="132.5" y="-35" width="735" height="413.4" preserveAspectRatio="xMidYMid meet" filter="url(#car-outline-filter)" pointer-events="none"/>
             <image class="car-image" x="132.5" y="-35" width="735" height="413.4" preserveAspectRatio="xMidYMid meet"/>
             <text class="missing-image" x="500" y="205" text-anchor="middle" fill="#b9cdd0" font-size="21">Vælg et bilbillede i kortets indstillinger</text>
+            <path class="cable cable-edge" fill="none" stroke="#6b8181" stroke-width="18" stroke-linecap="round"/>
             <path class="cable cable-base" fill="none" stroke="#19282d" stroke-width="13" stroke-linecap="round"/>
             <path class="cable glow" fill="none" stroke="#75f7bd" stroke-width="12" opacity=".6" filter="url(#glow)"/>
             <path class="cable flow" fill="none" stroke="#a3ffd2" stroke-width="5" stroke-linecap="round"/>
             <g class="port"><circle r="9" fill="#143a34" stroke="#9bf2c9" stroke-width="3"/><circle r="3" fill="#d2ffe3"/></g>
-            <g transform="translate(0 60)">
+            <g transform="translate(511 435) scale(1.5) translate(-511 -375)">
               <path d="M337 347 L365 335 H656 L685 347 V359 L656 375 H365 L337 359 Z" fill="#112a2e" stroke="#6b9990" stroke-width="2"/>
               <path d="M365 314 H656 L685 327 V350 L656 365 H365 L337 350 V327 Z" fill="#264943" stroke="#83b5a2" stroke-width="2"/>
               <rect class="battery-fill" x="337" y="314" width="0" height="51" fill="url(#charge)" opacity=".8" clip-path="url(#battery-clip)"/>
@@ -366,15 +367,19 @@ class HACarChagerID extends HTMLElement {
     if (this._media.logo.error) warnings.push("Logoet kunne ikke hentes fra medier. Prøver igen om et minut.");
     warning.hidden = warnings.length === 0;
     warning.textContent = warnings.join(" ");
-    const x = config.port_x ?? 245;
-    const y = config.port_y ?? 220;
     const right = config.charger_side === "right";
-    const startX = right ? 859 : 141;
+    const carCenterX = right ? 485 : 515;
+    const carScale = 1.2;
+    const x = Math.max(15, Math.min(985, carCenterX + ((config.port_x ?? 245) - 500) * carScale));
+    const y = Math.max(15, Math.min(445, 300 + ((config.port_y ?? 220) - 300) * carScale));
+    const carTransform = `translate(${carCenterX} 300) scale(${carScale}) translate(-500 -300)`;
+    root.querySelectorAll(".car-image, .car-outline").forEach(element => element.setAttribute("transform", carTransform));
+    const startX = right ? 871.75 : 128.25;
     const direction = right ? -1 : 1;
     const path = `M${startX} 195 C${startX + direction * 75} 195 ${x - direction * 75} ${y + 75} ${x} ${y}`;
     root.querySelectorAll(".cable").forEach(element => element.setAttribute("d", path));
-    root.querySelector(".charger").setAttribute("transform", right ? "translate(758 0)" : "translate(-10 0)");
-    root.querySelector(".charger-label").setAttribute("x", right ? "884" : "116");
+    root.querySelector(".charger").setAttribute("transform", right ? "translate(770.75 0)" : "translate(-22.75 0)");
+    root.querySelector(".charger-label").setAttribute("x", right ? "896.75" : "103.25");
     root.querySelector(".port").setAttribute("transform", `translate(${x} ${y})`);
   }
 }

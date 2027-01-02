@@ -27,7 +27,7 @@ Se [HACS' vejledning til brugerdefinerede repositories](https://hacs.xyz/docs/fa
 - Vælg en separat forbindelses-entitet for hver bil samt den fælles laders status-entitet. `on` eller `true` betyder forbundet; `off` eller `false` betyder ikke forbundet. Ukendte værdier vises som ukendt.
 - Vælg **Easee** som ladestandertype, hvis status-entiteten kommer fra Easee-integrationen. Ellers vælg **Standard**.
 - For standardladere: Lad den aktive ladetilstand være tom for at bruge `charging`, `on` eller `true`, eller angiv den præcise aktive tilstand. I Easee-tilstand bruges altid `charging`.
-- Vælg grønt, hvidt eller intet omrids, ladestanderens side og ladestikkets vandrette og lodrette placering. Kablet følger ladestikket.
+- Vælg grønt, hvidt eller intet omrids, ladestanderens side og ladestikkets vandrette og lodrette placering. Bilen flyttes væk fra laderen, og ladestikket følger bilens placering inden for kortets kanter; kablet følger ladestikket.
 
 En fælles lader kan ikke i sig selv afgøre, hvilken bil der er tilsluttet. Hver bil skal have sin egen korrekte forbindelses-entitet; hvis flere af dem fejlagtigt er sande, kan flere kort vise opladning.
 
