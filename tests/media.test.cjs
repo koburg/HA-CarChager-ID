@@ -17,6 +17,7 @@ vm.runInNewContext(readFileSync(join(__dirname, "..", "HA-CarChager-ID.js"), "ut
 
 function makeCard(config, callWS) {
   const card = Object.create(Card.prototype);
+  card._resizeObserver = { disconnect() {} };
   card._media = { image: { generation: 0 }, logo: { generation: 0 } };
   card._config = config;
   card._hass = { callWS, hassUrl: url => `https://home.example${url}` };

@@ -22,12 +22,13 @@ Se [HACS' vejledning til brugerdefinerede repositories](https://hacs.xyz/docs/fa
 ## Indstillinger
 
 - Vælg bilens navn og et bilbillede fra Home Assistants medier, eller angiv en billedadresse, for eksempel en SVG-fil i Home Assistants `www`-mappe med en tilsvarende `/local/`-adresse.
+- Tilpas bilbilledets størrelse med skyderen fra 50 til 150 %. Standardværdien på 120 % bevarer det eksisterende udseende, og ladestikket følger billedet.
 - Vælg eventuelt dit eget logo fra medier eller angiv en logoadresse. Bilbilleder og logoer er ikke inkluderet.
 - Vælg bilens batteri-entitet samt eventuelt rækkevidde, ladeeffekt og tid til mål.
 - Vælg en separat forbindelses-entitet for hver bil samt den fælles laders status-entitet. `on` eller `true` betyder forbundet; `off` eller `false` betyder ikke forbundet. Ukendte værdier vises som ukendt.
 - Vælg **Easee** som ladestandertype, hvis status-entiteten kommer fra Easee-integrationen. Ellers vælg **Standard**.
 - For standardladere: Lad den aktive ladetilstand være tom for at bruge `charging`, `on` eller `true`, eller angiv den præcise aktive tilstand. I Easee-tilstand bruges altid `charging`.
-- Vælg grønt, hvidt eller intet omrids, ladestanderens side og ladestikkets vandrette og lodrette placering. Bilen flyttes væk fra laderen, og ladestikket følger bilens placering inden for kortets kanter; kablet følger ladestikket.
+- Vælg grønt, hvidt eller intet omrids, ladestanderens side og ladestikkets vandrette og lodrette placering. Ladestanderen placeres 15 pixels fra kortets kant. Bilen flyttes væk fra laderen, og ladestikket følger bilens placering inden for kortets kanter; kablet følger ladestikket.
 
 En fælles lader kan ikke i sig selv afgøre, hvilken bil der er tilsluttet. Hver bil skal have sin egen korrekte forbindelses-entitet; hvis flere af dem fejlagtigt er sande, kan flere kort vise opladning.
 

@@ -100,6 +100,7 @@ class HACarChagerID extends HTMLElement {
       image: { generation: 0 },
       logo: { generation: 0 },
     };
+    this._resizeObserver = new ResizeObserver(() => this._render());
     this.shadowRoot.querySelector(".car-image").addEventListener("error", () => {
       this._imageFailed = true;
       this._render();
@@ -120,6 +121,7 @@ class HACarChagerID extends HTMLElement {
       image_media: "Vælg bilbillede fra medier",
       use_image_media: "Brug det valgte mediebillede",
       image: "Bilbillede (URL)",
+      car_size: "Bilens størrelse",
       logo_media: "Vælg logo fra medier",
       use_logo_media: "Brug det valgte medielogo",
       logo: "Logo (URL, valgfri)",
@@ -144,6 +146,7 @@ class HACarChagerID extends HTMLElement {
       image_media: "Vælg et billede fra Home Assistants medier. Et valgt mediebillede bruges i stedet for billedadressen.",
       use_image_media: "Slå fra for at bruge billedadressen i stedet.",
       image: "Bruges, når der ikke er valgt et mediebillede, for eksempel /local/vw/bil-side.svg.",
+      car_size: "Tilpas bilbilledets størrelse. 120 % svarer til kortets hidtidige størrelse; ladestikket følger med.",
       logo_media: "Vælg et logo fra Home Assistants medier. Et valgt medielogo bruges i stedet for logoadressen.",
       use_logo_media: "Slå fra for at bruge logoadressen i stedet.",
       logo: "Bruges, når der ikke er valgt et medielogo, for eksempel /local/vw/logo.svg.",
@@ -158,6 +161,7 @@ class HACarChagerID extends HTMLElement {
         { name: "image_media", selector: { media: { accept: ["image/*"] } } },
         { name: "use_image_media", default: true, selector: { boolean: {} } },
         { name: "image", selector: { text: {} } },
+        { name: "car_size", default: 120, selector: { number: { min: 50, max: 150, step: 1, mode: "slider", unit_of_measurement: "%" } } },
         { name: "logo_media", selector: { media: { accept: ["image/*"] } } },
         { name: "use_logo_media", default: true, selector: { boolean: {} } },
         { name: "logo", selector: { text: {} } },
@@ -187,7 +191,7 @@ class HACarChagerID extends HTMLElement {
         throw new Error(`${key} skal være et billede valgt fra Home Assistants medier.`);
       }
     }
-    for (const [key, min, max] of [["port_x", 130, 930], ["port_y", 50, 300]]) {
+    for (const [key, min, max] of [["port_x", 130, 930], ["port_y", 50, 300], ["car_size", 50, 150]]) {
       if (config[key] !== undefined && (!Number.isFinite(config[key]) || config[key] < min || config[key] > max)) {
         throw new Error(`${key} skal være mellem ${min} og ${max}.`);
       }
@@ -211,10 +215,12 @@ class HACarChagerID extends HTMLElement {
   }
 
   connectedCallback() {
+    this._resizeObserver.observe(this.shadowRoot.querySelector("svg"));
     this._render();
   }
 
   disconnectedCallback() {
+    this._resizeObserver.disconnect();
     for (const field of ["image", "logo"]) this._clearMedia(field);
   }
 
@@ -369,17 +375,23 @@ class HACarChagerID extends HTMLElement {
     warning.textContent = warnings.join(" ");
     const right = config.charger_side === "right";
     const carCenterX = right ? 485 : 515;
-    const carScale = 1.2;
+    const carScale = (config.car_size ?? 120) / 100;
     const x = Math.max(15, Math.min(985, carCenterX + ((config.port_x ?? 245) - 500) * carScale));
     const y = Math.max(15, Math.min(445, 300 + ((config.port_y ?? 220) - 300) * carScale));
     const carTransform = `translate(${carCenterX} 300) scale(${carScale}) translate(-500 -300)`;
     root.querySelectorAll(".car-image, .car-outline").forEach(element => element.setAttribute("transform", carTransform));
-    const startX = right ? 871.75 : 128.25;
+    const bounds = root.querySelector("ha-card").getBoundingClientRect();
+    const sceneBounds = root.querySelector("svg").getBoundingClientRect();
+    const scale = sceneBounds.width / 1000;
+    const chargerX = scale > 0
+      ? right ? (bounds.right - 15 - sceneBounds.left) / scale - 62 : (bounds.left + 15 - sceneBounds.left) / scale
+      : right ? 923 : 15;
+    const startX = chargerX + (right ? 6 : 56);
     const direction = right ? -1 : 1;
     const path = `M${startX} 195 C${startX + direction * 75} 195 ${x - direction * 75} ${y + 75} ${x} ${y}`;
     root.querySelectorAll(".cable").forEach(element => element.setAttribute("d", path));
-    root.querySelector(".charger").setAttribute("transform", right ? "translate(770.75 0)" : "translate(-22.75 0)");
-    root.querySelector(".charger-label").setAttribute("x", right ? "896.75" : "103.25");
+    root.querySelector(".charger").setAttribute("transform", `translate(${chargerX - 95} 0)`);
+    root.querySelector(".charger-label").setAttribute("x", String(chargerX + 31));
     root.querySelector(".port").setAttribute("transform", `translate(${x} ${y})`);
   }
 }
