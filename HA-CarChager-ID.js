@@ -1,4 +1,4 @@
-const EASEE_CONNECTED_STATES = new Set(["awaiting_start", "charging", "ready_to_charge", "completed"]);
+const EASEE_CONNECTED_STATES = new Set(["awaiting_authorization", "awaiting_start", "charging", "ready_to_charge", "completed"]);
 const MEDIA_REFRESH_MS = 23 * 60 * 60 * 1000;
 const MEDIA_RETRY_MS = 60 * 1000;
 

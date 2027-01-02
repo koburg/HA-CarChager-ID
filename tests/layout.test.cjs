@@ -13,8 +13,12 @@ vm.runInNewContext(readFileSync(join(__dirname, "..", "HA-CarChager-ID.js"), "ut
 
 function element() {
   const attributes = new Map();
+  const classes = new Set();
   return {
-    classList: { toggle() {} },
+    classList: {
+      toggle: (name, force) => force ? classes.add(name) : classes.delete(name),
+      contains: name => classes.has(name),
+    },
     style: {},
     setAttribute: (name, value) => attributes.set(name, String(value)),
     getAttribute: name => attributes.get(name) ?? null,
@@ -22,7 +26,7 @@ function element() {
   };
 }
 
-function render(config, width = 1000) {
+function render(config, width = 1000, states = {}) {
   const elements = new Map();
   const get = selector => {
     if (!elements.has(selector)) elements.set(selector, element());
@@ -33,7 +37,7 @@ function render(config, width = 1000) {
   get("svg").getBoundingClientRect = () => ({ left: 0, right: width, width });
   const card = Object.create(Card.prototype);
   card._config = config;
-  card._hass = { states: {} };
+  card._hass = { states };
   card._media = { image: {}, logo: {} };
   card._mediaUrl = field => field === "image" ? "/local/car.svg" : "";
   card.shadowRoot = {
@@ -101,5 +105,22 @@ test("rejects invalid car sizes and accepts supported bounds", () => {
   for (const size of [50, 120, 150]) assert.doesNotThrow(() => card.setConfig({ car_size: size }));
   for (const size of [49, 151, "120", NaN, null]) {
     assert.throws(() => card.setConfig({ car_size: size }), /car_size skal være mellem 50 og 150/);
+  }
+});
+
+test("Easee awaiting authorization shows a connected cable without charging only for the connected car", () => {
+  const config = { charger_mode: "easee", charger_entity: "sensor.charger", connection_entity: "sensor.car" };
+  for (const [carState, expected, connected] of [
+    ["True", "Forbundet til lader", true],
+    ["False", "Ikke forbundet til lader", false],
+    ["unavailable", "Forbindelse ukendt", false],
+  ]) {
+    const { get } = render(config, 1000, {
+      "sensor.car": { state: carState },
+      "sensor.charger": { state: "awaiting_authorization" },
+    });
+    assert.equal(get(".connection").textContent, expected);
+    assert.equal(get(".visual").classList.contains("not-connected"), !connected);
+    assert.equal(get(".visual").classList.contains("active"), false);
   }
 });
